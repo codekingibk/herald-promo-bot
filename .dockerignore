@@ -1,0 +1,9 @@
+node_modules
+.next
+.vercel
+.env*
+.git
+.github
+dist
+tsconfig.tsbuildinfo
+README.md
