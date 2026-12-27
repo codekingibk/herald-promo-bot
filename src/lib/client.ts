@@ -72,13 +72,13 @@ export const KIND_TONE: Record<string, string> = {
 
 // A webhook delivery error that Telegram still reports. Telegram never clears
 // last_error_message on its own, so treat an old error as stale (resolved) once
-// nothing is queued and no new failure arrived in the last 30 minutes.
+// nothing is queued and no new failure arrived in the last 10 minutes.
 export function webhookErrorFresh(w: { pending: number | null; lastErrorAt?: string | null }): boolean {
   if ((w.pending ?? 0) > 0) return true;
   if (!w.lastErrorAt) return true;
   const t = Date.parse(w.lastErrorAt);
   if (Number.isNaN(t)) return true;
-  return Date.now() - t < 30 * 60 * 1000;
+  return Date.now() - t < 10 * 60 * 1000;
 }
 
 export function statusTone(status: string): string {
