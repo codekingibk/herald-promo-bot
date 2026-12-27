@@ -76,6 +76,7 @@ export async function GET() {
       url: webhook?.url || null,
       pending: webhook?.pending_update_count ?? null,
       lastError: webhook?.last_error_message || null,
+      lastErrorAt: webhook?.last_error_date ? new Date(webhook.last_error_date * 1000).toISOString() : null,
     },
     counts: counts || {},
     byKind7d: byKind || { promo: 0, joke: 0, reply: 0, manual: 0 },

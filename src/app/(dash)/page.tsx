@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
-import { api, fmtRel, fmtWhen, KIND_LABEL, KIND_TONE, statusTone } from "@/lib/client";
+import { api, fmtRel, fmtWhen, KIND_LABEL, KIND_TONE, statusTone, webhookErrorFresh } from "@/lib/client";
 
 type Stats = {
   bot: { configured: boolean; dryRun: boolean; username: string | null; name: string | null };
-  webhook: { url: string | null; pending: number | null; lastError: string | null };
+  webhook: { url: string | null; pending: number | null; lastError: string | null; lastErrorAt?: string | null };
   counts: {
     groups_total: number;
     groups_enabled: number;
@@ -225,7 +225,7 @@ export default function OverviewPage() {
           </div>
         </div>
       )}
-      {stats.webhook.lastError && (
+      {stats.webhook.lastError && webhookErrorFresh(stats.webhook) && (
         <div className="banner bad">
           <div>
             <strong>Telegram webhook error:</strong> {stats.webhook.lastError}

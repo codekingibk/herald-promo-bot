@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
-import { api, fmtWhen } from "@/lib/client";
+import { api, fmtWhen, webhookErrorFresh } from "@/lib/client";
 
 type Settings = {
   botName: string;
@@ -36,7 +36,7 @@ type Settings = {
 type StatsLite = {
   bot: { configured: boolean; dryRun: boolean; username: string | null; name: string | null };
   backend?: { configured: boolean; url: string | null; cronUrl: string; webhookUrl: string };
-  webhook: { url: string | null; pending: number | null; lastError: string | null };
+  webhook: { url: string | null; pending: number | null; lastError: string | null; lastErrorAt?: string | null };
   ai: { providerPref: string; qasim: boolean; groq: boolean; gemini: boolean; pollinations: boolean };
 };
 
@@ -181,7 +181,11 @@ export default function SettingsPage() {
               {stats?.webhook.lastError && (
                 <>
                   <dt>Last webhook error</dt>
-                  <dd style={{ color: "var(--bad)" }}>{stats.webhook.lastError}</dd>
+                  <dd style={{ color: webhookErrorFresh(stats.webhook) ? "var(--bad)" : "var(--muted)" }}>
+                    {stats.webhook.lastError}
+                    {stats.webhook.lastErrorAt ? ` · ${fmtWhen(stats.webhook.lastErrorAt)}` : ""}
+                    {!webhookErrorFresh(stats.webhook) && stats.webhook.pending === 0 ? " · resolved" : ""}
+                  </dd>
                 </>
               )}
               <dt>Cron endpoint</dt>
