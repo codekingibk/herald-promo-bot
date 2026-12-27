@@ -19,7 +19,7 @@ Herald is a Telegram bot that markets **@IBUKUNHASBIGBALLS**' projects (Voicefy,
 | Layer | Technology | Host |
 | --- | --- | --- |
 | Console + dashboard API | Next.js 16 (App Router, TypeScript, plain CSS) | Vercel |
-| Bot backend | Node 20 web service (`src/server.ts` → `dist/server.cjs`) | Render (`herald-backend`, free plan) |
+| Bot backend | Node 20.20.0 web service, Docker image `ghcr.io/codekingibk/herald-promo-bot:latest` built by GitHub Actions (`src/server.ts` → `dist/server.cjs`) | Render image service `herald-backend`, free plan, `https://herald-backend-cuh1.onrender.com` |
 | Telegram webhook | `POST /api/telegram/webhook` (secret-token header) | Render |
 | Scheduler | `GET/POST /api/cron/tick` (Bearer `CRON_SECRET` or `?key=`) + internal interval | Render (+ external cron-job.org ping) |
 | Dashboard triggers | `POST /api/tick`, `GET/POST /api/cron/tick` → proxy to Render when `BOT_BACKEND_URL` is set | Vercel → Render |
@@ -42,7 +42,7 @@ scripts/telegram-setup.mjs  CLI: setWebhook + bot profile + commands
 scripts/db-init.mjs         optional schema bootstrap
 ```
 
-Render build/start commands: `npm install && npm run build:server` → `node dist/server.cjs` (listens on `0.0.0.0:$PORT`, health check `GET /api/health`).
+Build: `.github/workflows/docker-publish.yml` runs on every push to `main` (except README-only changes), builds `Dockerfile` (`node:20.20.0-alpine`, `npm install`, `npm run build:server`, `npm prune --omit=dev`), pushes `ghcr.io/codekingibk/herald-promo-bot:latest` + `:<sha>` to GHCR, and triggers a Render deploy via the repo's `RENDER_API_KEY` / `RENDER_SERVICE_ID` Actions secrets. The container starts `node dist/server.cjs` on `PORT` (default 10000, Render's `PORT` env is honoured) and the Render health check hits `GET /api/health`.
 
 Backend routes:
 
@@ -67,7 +67,7 @@ Set these on **Render (herald-backend)** and **Vercel (herald-promo-bot)**. Both
 | `DASHBOARD_PASSWORD` | Vercel yes | Dashboard login password |
 | `SESSION_SECRET` | no | Separate cookie-signing secret (defaults to `DASHBOARD_PASSWORD`) |
 | `DATABASE_URL` | yes | Postgres connection string (Neon; shared by Vercel and Render) |
-| `BOT_BACKEND_URL` | Vercel yes | Render backend URL, e.g. `https://herald-backend.onrender.com` |
+| `BOT_BACKEND_URL` | Vercel yes | Render backend URL: `https://herald-backend-cuh1.onrender.com` |
 | `NEXT_PUBLIC_SITE_URL` | Vercel no | Public dashboard URL, e.g. `https://herald-promo-bot.vercel.app` (sitemap, fallback webhook base) |
 | `OWNER_TELEGRAM_ID` | no | Defaults to `7793926320` |
 | `OWNER_USERNAME` | no | Defaults to `IBUKUNHASBIGBALLS` |
@@ -87,9 +87,9 @@ Copy `.env.example` to `.env.local` for local dev.
 ## Setup
 
 1. **Env** — set the variables above in Vercel (Project → Settings → Environment Variables) and Render (herald-backend → Environment), then redeploy both.
-2. **Connect the bot** — open the dashboard → **Settings → Connect bot**. It calls `setWebhook` on the Render URL (`https://herald-backend.onrender.com/api/telegram/webhook`, with secret token and `allowed_updates = message, channel_post, my_chat_member`), sets the bot bio/description (AI disclosure) and command menus. CLI equivalent: `node scripts/telegram-setup.mjs https://herald-backend.onrender.com`.
+2. **Connect the bot** — open the dashboard → **Settings → Connect bot**. It calls `setWebhook` on the Render URL (`https://herald-backend-cuh1.onrender.com/api/telegram/webhook`, with secret token, `drop_pending_updates`, and `allowed_updates = message, channel_post, my_chat_member`), sets the bot bio/description (AI disclosure) and command menus. CLI equivalent: `BOT_BACKEND_URL=https://herald-backend-cuh1.onrender.com node scripts/telegram-setup.mjs`.
 3. **Add the bot only to groups you want** — on **Groups**, hit **Add bot to a group** and pick the chats. Each new chat appears as `Pending approval`; nothing posts and no replies fire until you approve it (toggle posting, or **Approve all pending (N)**). First posts then go out 2–20 min later. If you want groups *you* add to self-enable, flip “When you add the bot to a group” in Settings.
-4. **Heartbeat** — the Render backend has its own 5-minute interval, and free Render web services sleep after ~15 min idle. Point a free job at [cron-job.org](https://cron-job.org) to `https://herald-backend.onrender.com/api/cron/tick?key=<CRON_SECRET>` every 5 minutes; that both wakes the instance and runs the tick. Vercel Cron (once a day on Hobby) also forwards to the Render endpoint. The tick is idempotent and only posts to groups whose `next_post_at` is due; a Postgres advisory lock prevents overlapping ticks from double-posting. Manual alternatives: the **Run scheduler now / Force a promo post** buttons on the overview, or `/tick`, `/post` in DM as owner.
+4. **Heartbeat** — the Render backend has its own 5-minute interval while awake, and free Render web services sleep after ~15 min without traffic. Point a free job at [cron-job.org](https://cron-job.org) to `https://herald-backend-cuh1.onrender.com/api/cron/tick?key=<CRON_SECRET>` every 5 minutes; that both wakes the instance and runs the tick. Vercel Cron (once a day on Hobby) also forwards to the Render endpoint. The tick is idempotent and only posts to groups whose `next_post_at` is due; a Postgres advisory lock prevents overlapping ticks from double-posting. Manual alternatives: the **Run scheduler now / Force a promo post** buttons on the overview, or `/tick`, `/post` in DM as owner.
 5. **Tune** — Settings (interval, caps, joke ratio, quiet hours, tone, disclosure), Projects (facts the AI may use), Groups (toggles, test post).
 
 ## How a tick works
